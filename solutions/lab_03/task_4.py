@@ -119,7 +119,9 @@ def show_scope():
 show_scope()
 print("На уровне модуля:", course)
 
-def add_result(value, results=[]):
+lst = []
+
+def add_result(value, results=lst):
     results.append(value)
     return results
 
