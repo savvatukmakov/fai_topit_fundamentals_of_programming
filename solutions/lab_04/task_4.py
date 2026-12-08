@@ -97,6 +97,50 @@ class Student:
             f"submissions={self._submissions!r})"
         )
 
+class Course:
+    """Хранит студентов курса и принимает их работы."""
+
+    def __init__(self) -> None:
+        self._students: dict[str, Student] = {}
+
+    def add_student(self, student: Student) -> None:
+        """Регистрирует студента по уникальному идентификатору."""
+        if student.student_id in self._students:
+            raise ValueError("Студент с таким идентификатором уже есть")
+        self._students[student.student_id] = student
+
+    def get_student(self, student_id: str) -> Student:
+        """Возвращает зарегистрированного студента по идентификатору."""
+        return self._students[student_id]
+
+    def submit(self, submission: Submission) -> None:
+        """Находит студента и добавляет ему работу."""
+        student = self.get_student(submission.student_id)
+        student.add_submission(submission)
+
+    def top_students(self, limit: int = 3) -> list[Student]:
+        """Возвращает студентов с наибольшим средним баллом."""
+        if limit < 0:
+            raise ValueError("Количество студентов не может быть отрицательным")
+        ordered = sorted(
+            self._students.values(),
+            key=lambda student: student.average_score,
+            reverse=True,
+        )
+        return ordered[:limit]
+
+    def __contains__(self, student_id: str) -> bool:
+        """Проверяет, зарегистрирован ли студент с таким идентификатором."""
+        return student_id in self._students
+
+    def __len__(self) -> int:
+        """Возвращает количество студентов курса."""
+        return len(self._students)
+
+    def __iter__(self) -> Iterator[Student]:
+        """Перебирает студентов в порядке регистрации."""
+        return iter(self._students.values())
+
 if __name__ == "__main__":
     # Создаём попытку с допустимым баллом и смотрим, какие поля сохранились.
     submission = Submission("s1", "lab_04", 1, 85.0)
@@ -161,4 +205,33 @@ if __name__ == "__main__":
 
     # Проверяем, сохранился ли исходный порядок у Анны.
     print("Порядок у Анны:", [(work.attempt, work.score) for work in student])
+
+    # Сравниваем две отдельно созданные попытки с одинаковыми полями.
+    same_submission = Submission("s1", "lab_04", 1, 85.0)
+    print("Равны по содержимому:", submission == same_submission)
+    print("Один объект:", submission is same_submission)
+
+    # Регистрируем Анну и Бориса. Оператор in вызывает Course.__contains__().
+    course = Course()
+    course.add_student(student)
+    course.add_student(second_student)
+    print("Студентов на курсе:", len(course))
+    print("Есть s1:", "s1" in course)
+    print("Есть s3:", "s3" in course)
+    print("Студенты курса:", [person.name for person in course])
+
+    # Принимаем работу Бориса через курс и проверяем, что она появилась у него.
+    course.submit(Submission("s2", "lab_04", 1, 90.0))
+    print("Работ у Бориса:", len(course.get_student("s2")))
+
+    # Проверяем порядок по среднему баллу и выбор только первого места.
+    print("Рейтинг:", [(person.name, person.average_score)
+                       for person in course.top_students()])
+    print("Первое место:", [person.name for person in course.top_students(1)])
+
+    # Пробуем повторно зарегистрировать Анну с тем же идентификатором.
+    try:
+        course.add_student(student)
+    except ValueError as error:
+        print("Повторная регистрация:", error)
 
