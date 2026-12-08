@@ -66,5 +66,11 @@ if __name__ == "__main__":
     squares = (n * n for n in values)
     print("Нумерация генератора:", list(my_enumerate(squares)))
 
+    from task_2 import StepRange
+
+    numbers = StepRange(2, 11, 3)
+    print("Нумерация StepRange:", list(my_enumerate(numbers)))
+    print("Пары со StepRange:", list(my_zip(numbers, "кот")))
+
 
 
