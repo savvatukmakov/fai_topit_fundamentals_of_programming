@@ -234,4 +234,3 @@ if __name__ == "__main__":
         course.add_student(student)
     except ValueError as error:
         print("Повторная регистрация:", error)
-
