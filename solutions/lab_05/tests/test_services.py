@@ -172,3 +172,50 @@ def test_list_students():
 
     # Проверяем сохранение исходного порядка в словаре.
     assert list(course.students.values()) == [boris, anna]
+
+def test_course_iteration():
+    """Проверяем специальные методы и независимость итераторов."""
+    course = Course()
+    anna = Student("s001", "Анна Смирнова", "P3120")
+    boris = Student("s002", "Борис Иванов", "P3121")
+
+    course.add_student(anna)
+    course.add_student(boris)
+
+    # Проверяем количество студентов и наличие идентификатора.
+    assert len(course) == 2
+    assert "s001" in course
+    assert "s003" not in course
+
+    # Проверяем повторный обход.
+    assert list(course) == [anna, boris]
+    assert list(course) == [anna, boris]
+
+    # Проверяем независимость итераторов.
+    it1 = iter(course)
+    it2 = iter(course)
+
+    assert next(it1) is anna
+    assert next(it1) is boris
+    assert next(it2) is anna
+
+def test_history():
+    """Проверяем историю попыток и работу генератора."""
+    course = Course()
+    course.add_student(Student("s001", "Анна Смирнова", "P3120"))
+    course.add_student(Student("s002", "Борис Иванов", "P3121"))
+    course.add_laboratory(Laboratory("lab_01", "Типы данных", 100, date(2026, 10, 15)))
+
+    first = course.submit("s001", "lab_01", 70)
+    course.submit("s002", "lab_01", 60)
+    second = course.submit("s001", "lab_01", 90)
+
+    # Проверяем получение попыток только выбранного студента.
+    history = course.history("s001")
+
+    assert next(history) is first
+    assert next(history) is second
+
+    # Проверяем исчерпание генератора и создание нового.
+    assert list(history) == []
+    assert list(course.history("s001")) == [first, second]

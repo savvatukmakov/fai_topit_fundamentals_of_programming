@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+
 from course_tracker.exceptions import DuplicateError, NotFoundError, ValidationError
 from course_tracker.models import Student, Laboratory, Submission
 
@@ -9,6 +11,26 @@ class Course:
         self.students: dict[str, Student] = {}
         self.laboratories: dict[str, Laboratory] = {}
         self.submissions: list[Submission] = []
+
+    def __len__(self) -> int:
+        """Возвращает количество студентов на курсе."""
+        return len(self.students)
+
+    def __contains__(self, student_id: str) -> bool:
+        """Проверяет наличие студента на курсе."""
+        return student_id in self.students
+
+    def __iter__(self) -> Iterator[Student]:
+        """Возвращает итератор по студентам курса."""
+        return iter(self.students.values())
+
+    def history(self, student_id: str) -> Iterator[Submission]:
+        """Возвращает историю попыток студента."""
+        self.get_student(student_id)
+
+        for work in self.submissions:
+            if work.student_id == student_id:
+                yield work
 
     def add_student(self, student: Student) -> None:
         """Регистрирует нового студента."""
@@ -73,6 +95,19 @@ class Course:
             raise NotFoundError("Лабораторная работа не найдена")
 
         return self.laboratories[laboratory_id]
+
+    def search_laboratories(self, query: str) -> list[Laboratory]:
+        """Ищет лабораторные работы по названию, описанию и тегам."""
+        query = query.lower()
+        result = []
+
+        for lab in self.laboratories.values():
+            if (query in lab.title.lower()
+                    or query in lab.description.lower()
+                    or any(query in tag for tag in lab.tags)):
+                result.append(lab)
+
+        return result
 
     def submit(self, student_id: str, laboratory_id: str,
                score: float, comment: str = "") -> Submission:
@@ -150,6 +185,107 @@ class Course:
                 missing.append(lab)
 
         return missing
+
+    def student_progress(self, student_id: str) -> tuple[int, int]:
+        """Возвращает количество выполненных и всех работ."""
+        total = len(self.laboratories)
+        missing = len(self.missing_labs(student_id))
+        completed = total - missing
+
+        return completed, total
+
+    def top_students(self, limit: int = 5) -> list[tuple[Student, float]]:
+        """Возвращает рейтинг студентов с учётом одинаковых результатов."""
+        if limit <= 0:
+            raise ValidationError("Количество студентов должно быть положительным")
+
+        rating = []
+
+        # Собираем студентов, у которых есть результаты.
+        for student in self.students.values():
+            average = self.average_score(student.student_id)
+
+            if average is not None:
+                rating.append((student, average))
+
+        # Сортируем по убыванию среднего балла.
+        rating.sort(key=lambda pair: pair[1], reverse=True)
+
+        if len(rating) <= limit:
+            return rating
+
+        # Учитываем студентов с одинаковым результатом на границе рейтинга.
+        threshold = rating[limit - 1][1]
+
+        return [pair for pair in rating if pair[1] >= threshold]
+
+    def score_distribution(self, laboratory_id: str) -> dict[str, int]:
+        """Возвращает распределение результатов по диапазонам."""
+        lab = self.get_laboratory(laboratory_id)
+
+        distribution = {
+            "0–49%": 0,
+            "50–69%": 0,
+            "70–89%": 0,
+            "90–100%": 0
+        }
+
+        for work in self.submissions:
+            if work.laboratory_id != laboratory_id:
+                continue
+
+            percent = work.score / lab.max_score * 100
+
+            if percent < 50:
+                distribution["0–49%"] += 1
+            elif percent < 70:
+                distribution["50–69%"] += 1
+            elif percent < 90:
+                distribution["70–89%"] += 1
+            else:
+                distribution["90–100%"] += 1
+
+        return distribution
+
+    def laboratory_stats(self, laboratory_id: str) -> dict:
+        """Возвращает статистику по лабораторной работе."""
+        self.get_laboratory(laboratory_id)
+
+        scores = [
+            work.score for work in self.submissions
+            if work.laboratory_id == laboratory_id
+        ]
+
+        if scores:
+            best = max(scores)
+            average = sum(scores) / len(scores)
+        else:
+            best = None
+            average = None
+
+        return {
+            "attempts": len(scores),
+            "best": best,
+            "average": average,
+            "distribution": self.score_distribution(laboratory_id)
+        }
+
+    def group_stats(self) -> list[dict]:
+        """Возвращает статистику студентов курса."""
+        result = []
+
+        for student in self.list_students("group"):
+            completed, total = self.student_progress(student.student_id)
+
+            result.append({
+                "name": student.full_name,
+                "group": student.group,
+                "average": self.average_score(student.student_id),
+                "completed": completed,
+                "total": total
+            })
+
+        return result
 
     def get_submission(self, student_id: str, laboratory_id: str,
                        attempt: int) -> Submission:
