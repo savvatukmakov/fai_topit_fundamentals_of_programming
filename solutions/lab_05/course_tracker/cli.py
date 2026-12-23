@@ -12,17 +12,72 @@ from course_tracker.models import Student, Laboratory
 
 from datetime import date
 
+from course_tracker.logger import setup_logging, log_command
+
+from course_tracker.csv_io import import_csv, export_csv
+
+import tracemalloc
+
+from course_tracker.memory import show_memory, memory_profile
+
 DATA_PATH = Path("data/course.json")
 
 
 def show_help() -> None:
-    """Выводит доступные команды."""
-    print("help — показать справку")
-    print("student show s001 — показать студента")
-    print("save — сохранить данные")
-    print("exit — сохранить данные и выйти")
+    """Выводит доступные команды и примеры их использования."""
+    print("""
+ОСНОВНЫЕ КОМАНДЫ
+help — показать справку
+save — сохранить состояние
+exit — сохранить данные и выйти
 
+СТУДЕНТЫ
+student add s001 "Анна Смирнова" P3120
+student list
+student list name
+student list group
+student list id
+student show s001
+student deactivate s001
+student activate s001
+student search смир
 
+ЛАБОРАТОРНЫЕ РАБОТЫ
+lab add lab_01 "Типы данных" 100 2026-10-15 python,types
+lab list
+lab show lab_01
+lab search python
+
+ПОПЫТКИ СДАЧИ
+submit s001 lab_01 85 "Первая попытка"
+submission accept s001 lab_01 1
+submission reject s001 lab_01 1 "Есть ошибки"
+history s001
+
+ОТЧЁТЫ
+report student s001
+report group
+report lab lab_01
+report missing
+top 5
+
+ИМПОРТ И ЭКСПОРТ
+import students data/students.csv
+import submissions data/submissions.csv
+export json exports/report.json
+export csv exports/report.csv
+
+УПРАВЛЕНИЕ СОСТОЯНИЕМ
+snapshot create — создать снимок
+snapshot restore — восстановить снимок
+undo — отменить последнее изменение
+
+АНАЛИЗ ПАМЯТИ
+memory — показать потребление памяти
+memory profile — сравнить список и генератор
+""")
+
+@log_command
 def execute_command(course: Course, history: History,
                     command: list[str]) -> bool:
     """Выполняет команду пользователя."""
@@ -192,6 +247,36 @@ def execute_command(course: Course, history: History,
             for student, average in rating:
                 print(f"{student.full_name}: {average:.2f}")
 
+        # Импорт данных из CSV.
+        case ["import", data_type, filename]:
+            previous = deepcopy(course)
+
+            try:
+                accepted, errors = import_csv(course, Path(filename), data_type)
+            except CourseTrackerError:
+                course.students = previous.students
+                course.laboratories = previous.laboratories
+                course.submissions = previous.submissions
+                raise
+
+            if accepted > 0:
+                history.previous = previous
+
+            print("Принято записей:", accepted)
+            print("Отклонено записей:", len(errors))
+
+            for error in errors:
+                print(error)
+
+        # Экспорт данных в JSON и CSV.
+        case["export", "json", filename]:
+            save_course(course, Path(filename))
+            print("Данные экспортированы в JSON.")
+
+        case["export", "csv", filename]:
+            export_csv(course, Path(filename))
+            print("Данные экспортированы в CSV.")
+
         case ["snapshot", "create"]:
             history.create_snapshot(course)
             print("Снимок создан.")
@@ -211,6 +296,13 @@ def execute_command(course: Course, history: History,
             course.submissions = restored.submissions
             print("Последнее изменение отменено.")
 
+        # Анализ потребления памяти.
+        case["memory"]:
+            show_memory(course)
+
+        case ["memory", "profile"]:
+            memory_profile(course)
+
         case ["save"]:
             save_course(course, DATA_PATH)
             print("Данные сохранены.")
@@ -228,6 +320,8 @@ def execute_command(course: Course, history: History,
 
 def main() -> None:
     """Запускает интерактивный цикл приложения."""
+    tracemalloc.start()
+    setup_logging()
     print("CourseTracker 1.0")
     print("Введите help для просмотра команд.")
 

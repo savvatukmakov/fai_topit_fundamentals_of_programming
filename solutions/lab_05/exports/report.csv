@@ -1,0 +1,5 @@
+﻿student_id,laboratory_id,attempt,score,submitted_at,comment,status
+s001,lab_01,1,85,2026-12-22T21:47:13.256447,,accepted
+s001,lab_02,1,70.0,2026-12-23T09:13:28.269780,Есть ошибки,rejected
+s001,lab_02,2,95.0,2026-12-23T09:13:28.269780,Ошибки исправлены,accepted
+s002,lab_01,1,90.0,2026-12-23T09:13:28.269780,,accepted

@@ -3,6 +3,8 @@ from datetime import date, datetime
 
 from course_tracker.exceptions import ValidationError
 
+import math
+
 
 @dataclass
 class Student:
@@ -41,8 +43,9 @@ class Laboratory:
         if not self.title.strip():
             raise ValidationError("Название работы не может быть пустым")
 
-        if self.max_score <= 0:
-            raise ValidationError("Максимальный балл должен быть положительным")
+        # Проверяем, что максимальный балл положительный и конечный.
+        if not math.isfinite(self.max_score) or self.max_score <= 0:
+            raise ValidationError("Максимальный балл должен быть положительным и конечным")
 
         self.tags = {tag.strip().lower() for tag in self.tags if tag.strip()}
 
@@ -62,8 +65,9 @@ class Submission:
 
     def __post_init__(self, max_score: float) -> None:
         """Проверяет номер попытки, результат и статус."""
-        if self.attempt <= 0:
-            raise ValidationError("Номер попытки должен быть положительным")
+        # Проверяем, что номер попытки является положительным целым числом.
+        if type(self.attempt) is not int or self.attempt <= 0:
+            raise ValidationError("Номер попытки должен быть положительным целым числом")
 
         if not 0 <= self.score <= max_score:
             raise ValidationError("Балл выходит за допустимые границы")

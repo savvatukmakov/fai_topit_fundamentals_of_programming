@@ -48,3 +48,13 @@ def test_submission_rejects_too_large_score():
             attempt=1,
             score=101
         )
+
+def test_submission_rejects_fractional_attempt():
+    """Проверяем отклонение дробного номера попытки."""
+    with pytest.raises(ValidationError):
+        Submission("s001", "lab_01", 1.5, 85)
+
+def test_laboratory_rejects_nan():
+    """Проверяем отклонение неопределённого максимального балла."""
+    with pytest.raises(ValidationError):
+        Laboratory("lab_01", "Типы данных", float("nan"), date(2026, 10, 15))
