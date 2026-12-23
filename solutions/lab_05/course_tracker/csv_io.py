@@ -19,13 +19,21 @@ def import_csv(course: Course, path: Path,
 
     try:
         with path.open("r", encoding="utf-8-sig", newline="") as file:
-            reader = csv.DictReader(file)
+            # Получаем названия столбцов.
+            header = next(csv.reader(file, strict=True), None)
 
-            for number, row in enumerate(reader, start=2):
+            if not header:
+                raise ValidationError("Отсутствует заголовок CSV")
+
+            for number, line in enumerate(file, start=2):
                 try:
-                    # Проверяем наличие всех значений в строке.
-                    if None in row or None in row.values():
+                    # Обрабатываем каждую строку отдельно.
+                    values = next(csv.reader([line], strict=True))
+
+                    if len(values) != len(header):
                         raise ValidationError("Неверное количество столбцов")
+
+                    row = dict(zip(header, values))
 
                     # Регистрируем студента.
                     if data_type == "students":
@@ -47,7 +55,8 @@ def import_csv(course: Course, path: Path,
 
                     accepted += 1
 
-                except (CourseTrackerError, ValueError, KeyError) as error:
+                except (CourseTrackerError, ValueError,
+                        KeyError, csv.Error) as error:
                     errors.append(f"Строка {number}: {error}")
 
     except (OSError, UnicodeError, csv.Error) as error:

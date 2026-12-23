@@ -49,11 +49,19 @@ class Course:
     def deactivate_student(self, student_id: str) -> None:
         """Деактивирует студента с сохранением истории."""
         student = self.get_student(student_id)
+
+        if not student.active:
+            raise ValidationError("Студент уже деактивирован")
+
         student.active = False
 
     def activate_student(self, student_id: str) -> None:
         """Активирует студента."""
         student = self.get_student(student_id)
+
+        if student.active:
+            raise ValidationError("Студент уже активен")
+
         student.active = True
 
     def search_students(self, query: str) -> list[Student]:

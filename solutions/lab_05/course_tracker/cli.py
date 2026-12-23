@@ -7,7 +7,7 @@ from course_tracker.storage import load_course, save_course
 
 from copy import deepcopy
 
-from course_tracker.history import History
+from course_tracker.history import History, transaction
 from course_tracker.models import Student, Laboratory
 
 from datetime import date
@@ -104,7 +104,12 @@ def execute_command(course: Course, history: History,
                 print(student.student_id, student.full_name, student.group)
 
         case ["student", "search", query]:
-            for student in course.search_students(query):
+            students = course.search_students(query)
+
+            if not students:
+                print("Студенты не найдены.")
+
+            for student in students:
                 print(student.student_id, student.full_name, student.group)
 
         case ["student", "deactivate", student_id]:
@@ -147,7 +152,12 @@ def execute_command(course: Course, history: History,
             print("Теги:", ", ".join(sorted(lab.tags)))
 
         case ["lab", "search", query]:
-            for lab in course.search_laboratories(query):
+            laboratories = course.search_laboratories(query)
+
+            if not laboratories:
+                print("Лабораторные работы не найдены.")
+
+            for lab in laboratories:
                 print(lab.laboratory_id, lab.title)
 
         # Регистрация попыток сдачи.
@@ -248,16 +258,12 @@ def execute_command(course: Course, history: History,
                 print(f"{student.full_name}: {average:.2f}")
 
         # Импорт данных из CSV.
-        case ["import", data_type, filename]:
+        case["import", data_type, filename]:
             previous = deepcopy(course)
 
-            try:
+            # При ошибке чтения файла восстанавливаем состояние курса.
+            with transaction(course):
                 accepted, errors = import_csv(course, Path(filename), data_type)
-            except CourseTrackerError:
-                course.students = previous.students
-                course.laboratories = previous.laboratories
-                course.submissions = previous.submissions
-                raise
 
             if accepted > 0:
                 history.previous = previous
