@@ -7,6 +7,8 @@ from tempfile import NamedTemporaryFile
 from course_tracker.exceptions import StorageError
 from course_tracker.services import Course
 
+from course_tracker.models import Student, Laboratory, Submission
+
 
 def course_to_dict(course: Course) -> dict:
     """Преобразует данные курса в словарь."""
@@ -52,22 +54,40 @@ def save_course(course: Course, path: Path) -> None:
         if temp_path is not None:
             temp_path.unlink(missing_ok=True)
 
-if __name__ == "__main__":
-    from course_tracker.models import Student, Laboratory
-
-    # Создаём курс с одной лабораторной работой и студентом.
+def load_course(path: Path) -> Course:
+    """Загружает состояние курса из JSON."""
     course = Course()
-    course.add_student(Student("s001", "Анна Смирнова", "P3120"))
-    course.add_laboratory(
-        Laboratory("lab_01", "Типы данных", 100, date(2026, 10, 15),
-                   tags={"python", "types"})
-    )
-    course.submit("s001", "lab_01", 85)
 
-    # Преобразуем курс в словарь, затем в JSON.
-    # Проверяем сохранение курса в файл.
-    path = Path("data/course.json")
-    save_course(course, path)
+    # При первом запуске сохранённых данных ещё нет.
+    if not path.exists():
+        return course
 
-    print("Файл создан:", path.exists())
-    print("Путь к файлу:", path)
+    try:
+        with path.open("r", encoding="utf-8") as file:
+            data = json.load(file)
+
+        # Восстанавливаем студентов.
+        for item in data["students"]:
+            item["registered_at"] = date.fromisoformat(item["registered_at"])
+            course.add_student(Student(**item))
+
+        # Восстанавливаем лабораторные работы.
+        for item in data["laboratories"]:
+            item["deadline"] = date.fromisoformat(item["deadline"])
+            item["tags"] = set(item["tags"])
+            course.add_laboratory(Laboratory(**item))
+
+        # Восстанавливаем попытки сдачи.
+        for item in data["submissions"]:
+            item["submitted_at"] = datetime.fromisoformat(item["submitted_at"])
+            course.get_student(item["student_id"])
+            lab = course.get_laboratory(item["laboratory_id"])
+
+            work = Submission(**item, max_score=lab.max_score)
+            course.submissions.append(work)
+
+        return course
+
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        raise StorageError(f"Ошибка загрузки: {error}") from error
+
